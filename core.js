@@ -557,7 +557,15 @@ function visible(p, vis, frozen) {
    view: {M (Welt→Gerät, y nach unten), sc (Gerät pro Welteinheit), mm (Gerät pro mm Papier)}
    opt: {vis, colorMode:'color'|'gray'|'mono', darken, lwMode:'dwg'|'thin', lwFactor, minLw} */
 export function render(be, prims, view, opt, model, frozen) {
+  // Texte im Vordergrund: erst alle Linien/Flächen, dann die Texte (wie „Text in den Vordergrund“ in AutoCAD)
+  if (opt.textFront !== false && !opt._pass) {
+    render(be, prims, view, { ...opt, _pass: 1 }, model, frozen);
+    render(be, prims, view, { ...opt, _pass: 2 }, model, frozen);
+    return;
+  }
   for (const p of prims) {
+    if (opt._pass === 1 && p.t === 'T') continue;
+    if (opt._pass === 2 && p.t !== 'T' && p.t !== 'V') continue;
     if (!visible(p, opt.vis, frozen)) continue;
     if (p.t === 'V') {
       if (!model) continue;
@@ -565,11 +573,11 @@ export function render(be, prims, view, opt, model, frozen) {
       const c = p.clip, r = [c[0], c[1], c[2], c[1], c[2], c[3], c[0], c[3]];
       const rr = xf(view.M, r);
       be.save(); path(be, rr, true); be.clip(false);
-      render(be, model, { M, sc, mm: view.mm }, opt, null, p.frozen);
+      render(be, model, { M, sc, mm: view.mm }, opt, null, p.frozen); // gleicher Durchgang wie außen
       be.restore();
       continue;
     }
-    const col = paint(p.c, opt, p.tint);
+    const col = paint(p.c, opt, p.tint, p.t === 'F');
     if (p.t === 'L') {
       const pts = xf(view.M, p.p);
       let w = opt.lwMode === 'thin' ? 0.13 : p.lw * (opt.lwFactor || 1);
@@ -623,8 +631,10 @@ function dashDev(d, view, w) {
   if (total < 0.6 * view.mm) return null; // zu fein → durchgezogen
   return a;
 }
-export function paint(c, opt, tint) {
+export function paint(c, opt, tint, isFill) {
   let rgb = c ? c.slice() : [0, 0, 0];
+  // Weiße Flächen sind Abdeckungen (z. B. hinter Raumstempeln): immer weiß lassen
+  if (isFill && !tint && rgb[0] >= 245 && rgb[1] >= 245 && rgb[2] >= 245) return [255, 255, 255];
   if (opt.colorMode === 'mono') rgb = [0, 0, 0];
   else {
     const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
@@ -680,7 +690,8 @@ export function pdfBackend(doc) {
     restore() { doc.restoreGraphicsState(); st = {}; },
     clip(eo) { eo ? doc.clipEvenOdd() : doc.clip(); doc.discardPath(); },
     text(s, x, y, a, size, c, wf) {
-      set('tc', c, () => doc.setTextColor(c[0], c[1], c[2]));
+      // Text- und Füllfarbe sind in PDF derselbe Zustand (rg): nach Text Füllfarbe neu setzen
+      doc.setTextColor(c[0], c[1], c[2]); st.fc = undefined;
       doc.setFontSize(size / 0.718 * 72 / 25.4);
       const o = { angle: a * 180 / Math.PI, baseline: 'alphabetic' };
       if (Math.abs(wf - 1) > 0.02) o.horizontalScale = wf;

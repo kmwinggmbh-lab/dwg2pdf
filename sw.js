@@ -1,5 +1,5 @@
 // Service Worker: hält die App samt DWG-Leser für die Offline-Nutzung vor.
-const CACHE = 'dwg2pdf-v1';
+const CACHE = 'dwg2pdf-v2';
 const FILES = [
   './', 'index.html', 'app.js', 'core.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

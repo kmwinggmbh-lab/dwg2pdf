@@ -112,7 +112,7 @@ import { buildDrawing, extents, pageLayout, render, pdfBackend, canvasBackend, p
       unitMm: +$('unit').value || 1, margin: Math.max(0, +$('margin').value || 0),
     };
   }
-  const ropts = () => ({ vis: st.vis, colorMode: $('color').value, darken: $('darken').checked, lwMode: $('lw').value, lwFactor: 1, minLw: 0.05 });
+  const ropts = () => ({ textFront: $('textfront').checked, vis: st.vis, colorMode: $('color').value, darken: $('darken').checked, lwMode: $('lw').value, lwFactor: 1, minLw: 0.05 });
   function current(i) {
     const d = st.d;
     if (i == null) i = st.space;
@@ -277,7 +277,7 @@ import { buildDrawing, extents, pageLayout, render, pdfBackend, canvasBackend, p
     if (id === 'scaleN') document.querySelector('input[name=sm][value=scale]').checked = true;
     changed();
   });
-  for (const id of ['color', 'lw', 'darken', 'stamp']) $(id).addEventListener('input', () => changed(false));
+  for (const id of ['color', 'lw', 'darken', 'stamp', 'textfront']) $(id).addEventListener('input', () => changed(false));
   document.querySelectorAll('input[name=sm],input[name=reg]').forEach(r => r.addEventListener('change', () => {
     if (radio('reg') === 'win' && !st.region) startWin(); else changed();
   }));
