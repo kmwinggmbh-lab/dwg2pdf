@@ -1,0 +1,59 @@
+DWG zu PDF – lokale Version
+===========================
+
+Wandelt DWG- und DXF-Zeichnungen im Browser in Vektor-PDFs um.
+Die Zeichnung wird nur im Browser verarbeitet, nichts wird hochgeladen.
+
+Starten
+-------
+Die App braucht einen kleinen Webserver (Browser laden WebAssembly nicht
+direkt von der Festplatte). Zwei Möglichkeiten:
+
+1. Mit Python (falls installiert): im Ordner "dwg2pdf" ausführen
+      python -m http.server 8000
+   und im Browser http://localhost:8000 öffnen.
+   Unter Windows dafür einfach "start-windows.bat" doppelklicken.
+
+2. Den ganzen Ordner auf einen internen Webserver (z. B. IIS, Intranet)
+   kopieren. Wichtig: .wasm-Dateien mit dem MIME-Typ application/wasm ausliefern.
+
+Auf dem iPad installieren
+-------------------------
+Die App ist eine Web-App (PWA). Das iPad braucht sie von einer HTTPS-Adresse:
+1. Den Ordner "dwg2pdf" auf einen Webserver mit HTTPS legen
+   (z. B. eigene Website, Intranet mit Zertifikat, GitHub Pages oder Netlify).
+2. Die Adresse auf dem iPad in Safari öffnen.
+3. Teilen-Symbol -> "Zum Home-Bildschirm" -> "Hinzufügen".
+Danach startet "DWG zu PDF" wie eine normale App vom Home-Bildschirm.
+Nach dem ersten Öffnen ist sie auch ohne Internet nutzbar.
+DWG-Dateien öffnet man über "Datei wählen" (Dateien-App, iCloud, OneDrive …).
+Das fertige PDF erscheint im Teilen-Menü: "In Dateien sichern", AirDrop, Mail usw.
+Zoomen in der Vorschau mit zwei Fingern.
+
+Bedienung
+---------
+1. DWG/DXF-Datei wählen oder in die Vorschau ziehen.
+2. Bereich wählen: Modellbereich, ein Layout oder alle Layouts (mehrseitig).
+3. Optional "Fenster aufziehen", um nur einen Ausschnitt zu plotten.
+4. Papierformat (A4–A0 oder passend), Maßstab (einpassen oder 1:N mit
+   Zeichnungseinheit), Farben, Linienstärken und Layer einstellen.
+5. "PDF erstellen".
+
+Was dargestellt wird
+--------------------
+Linien, Polylinien (auch mit Bögen und Breite), Kreise, Bögen, Ellipsen,
+Splines, Texte, Mehrzeilentexte, Blöcke mit Attributen (auch verschachtelt
+und als Reihe), Bemaßungen, Tabellen, Multi-Führungslinien, Multilinien,
+Schraffuren (voll und Muster), Solids, 3D-Flächen (als Umriss), Punkte,
+Linientypen, Linienstärken, Layer-Farben, Layouts mit Ansichtsfenstern.
+
+Nicht ausgegeben (wird in der App angezeigt): 3D-Körper/Regionen (ACIS),
+Rasterbilder, Abdeckungen (Wipeout), Konstruktionslinien/Strahlen,
+Toleranz-Symbole, 3D-Ansichtsfenster, externe Referenzen (Xrefs).
+Schrift ist immer Helvetica (SHX-/TrueType-Schriften der DWG werden ersetzt).
+
+Bibliotheken
+------------
+- LibreDWG (WebAssembly-Build @mlightcad/libredwg-web 0.9.10), Lizenz GPL-3.0
+  https://www.gnu.org/software/libredwg/  ·  https://github.com/mlightcad/libredwg-web
+- jsPDF 4.2.1, Lizenz MIT (siehe lib/LICENSE-jspdf.txt)

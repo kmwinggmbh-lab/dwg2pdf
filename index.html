@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="theme-color" content="#0b5d63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DWG zu PDF">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>DWG zu PDF</title>
+<meta name="claude:search" content="Werkzeug, das eine AutoCAD-DWG- oder DXF-Zeichnung direkt im Browser liest und als Vektor-PDF speichert. Man lädt die Datei, wählt Modell oder Layout, Papierformat, Maßstab, Farben und Layer, sieht eine Blattvorschau und lädt das PDF herunter. Ruhige Oberfläche mit Seitenleiste und großer Plotvorschau, ähnlich einem Plot-Dialog in CAD-Programmen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sachlich, ruhig – ein Plotdialog, der wie ein gutes Ingenieurbüro-Werkzeug wirkt
+   IDEA: der Plotter-Tisch – links die Plotparameter, rechts das Blatt, wie es aus dem Plotter kommt
+   PICTURE: das echte Papierblatt mit der Zeichnung im Maßstab, auf dunkler Tischfläche
+   COLOUR and TYPE: Weiß, Tinte #14161a, ein tiefes Petrol #0b5d63; Libre Caslon für den Titel, Inter für alles andere
+   LAYOUT: schmaler Titel, darunter zwei Spalten: Vorschau | Parameter (340px); unter 900px gestapelt */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--mute:light-dark(#5b6168,#9aa6a8);--rule:light-dark(#dcdfe2,#25333a);--panel:light-dark(#f6f7f8,#121c1f);--acc:light-dark(#0b5d63,#4fb3ad);--accink:light-dark(#ffffff,#06201f);--desk:light-dark(#2b3135,#070c0d);--warn:light-dark(#8a4b00,#f0b45c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;padding:calc(16px + env(safe-area-inset-top)) max(2vw,16px,env(safe-area-inset-right)) 12px max(2vw,16px,env(safe-area-inset-left));border-bottom:1px solid var(--rule)}
+h1{font:400 30px/1.05 "Libre Caslon Text",Georgia,serif;margin:0;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:14px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+[hidden]{display:none!important}
+aside{background:var(--panel);border-left:1px solid var(--rule);overflow-y:auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom));max-height:calc(100vh - 64px)}
+section{padding:12px 0;border-bottom:1px solid var(--rule)}
+section:last-of-type{border-bottom:0}
+h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--mute)}
+label{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select,input[type=number],input[type=search]{font:inherit;font-size:16px;width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.field>span{white-space:nowrap}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(--acc);margin:0;flex:none}
+button{font:inherit;font-size:15px;min-height:40px;padding:8px 14px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600;width:100%;min-height:48px;font-size:16px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.scale{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px}
+.scale b{font-weight:500}
+#drop{display:block;border:1.5px dashed var(--acc);border-radius:8px;padding:14px;text-align:center;cursor:pointer;color:var(--ink)}
+#drop.over{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+#drop input{position:absolute;opacity:0;width:1px;height:1px}
+#fileinfo{font-size:13px;color:var(--mute);margin-top:8px;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--warn);margin-top:6px}
+#layers{max-height:260px;overflow-y:auto;border:1px solid var(--rule);border-radius:6px;background:var(--bg);padding:4px 8px}
+#layers label{margin:2px 0;min-height:30px}
+.sw{width:12px;height:12px;border-radius:2px;border:1px solid var(--rule);flex:none}
+.lname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btns{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.btns button{min-height:34px;padding:4px 10px;font-size:13px}
+#status{font-size:13px;color:var(--mute);margin-top:8px;min-height:20px}
+.stage{position:relative;background:var(--desk);min-height:420px;overflow:hidden;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.stage.win canvas{cursor:crosshair}
+.bar{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.bar>*{pointer-events:auto}
+.bar button{background:rgba(20,22,26,.78);color:#fff;border-color:rgba(255,255,255,.18);min-height:36px;min-width:36px;padding:4px 10px}
+#pageinfo{color:#e6ebeb;font-size:13px;background:rgba(20,22,26,.6);padding:6px 10px;border-radius:6px;white-space:nowrap}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:#c9d2d3;text-align:center;padding:24px;pointer-events:none}
+.empty b{display:block;font:400 26px/1.2 "Libre Caslon Text",Georgia,serif;color:#fff;margin-bottom:6px}
+.busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(10,14,16,.55);color:#fff;font-size:15px}
+.busy.on{display:grid}
+@media(max-width:900px){main{grid-template-columns:1fr}aside{max-height:none;border-left:0;border-top:1px solid var(--rule);order:2}html,body{height:auto}.stage{order:1;height:62vh}}
+@media(prefers-reduced-motion:no-preference){button{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>DWG zu PDF</h1>
+  <p>Zeichnung öffnen, Blatt einrichten, PDF speichern. Die Datei wird nur im Browser verarbeitet und nirgendwohin hochgeladen.</p>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="Blattvorschau"></canvas>
+    <div class="empty" id="empty"><div><b>DWG- oder DXF-Datei hierher ziehen</b>oder links „Datei wählen“ klicken.</div></div>
+    <div class="bar">
+      <button id="zin" title="Vorschau vergrößern" aria-label="Vergrößern">+</button>
+      <button id="zout" title="Vorschau verkleinern" aria-label="Verkleinern">−</button>
+      <button id="zfit" title="Ganzes Blatt zeigen">Blatt</button>
+      <span id="pageinfo" hidden></span>
+    </div>
+    <div class="busy" id="busy"><span id="busytxt">Lese Zeichnung …</span></div>
+  </div>
+  <aside>
+    <section>
+      <h2>Datei</h2>
+      <label id="drop" tabindex="0"><input type="file" id="file"><span>Datei wählen (.dwg, .dxf)</span></label>
+      <div id="fileinfo"></div>
+      <div id="skipped" class="note" hidden></div>
+    </section>
+    <section>
+      <h2>Bereich</h2>
+      <div class="field"><span>Bereich</span><select id="space"></select></div>
+      <label><input type="radio" name="reg" value="all" checked> Ganze Zeichnung</label>
+      <label><input type="radio" name="reg" value="win"> Fenster</label>
+      <div class="btns"><button id="pickwin">Fenster aufziehen</button><span id="wininfo" style="font-size:13px;color:var(--mute);align-self:center"></span></div>
+    </section>
+    <section>
+      <h2>Papier</h2>
+      <div class="row">
+        <div class="field"><span>Format</span><select id="paper"><option>A4</option><option selected>A3</option><option>A2</option><option>A1</option><option>A0</option><option value="fit">Passend zur Zeichnung</option></select></div>
+        <div class="field"><span>Ausrichtung</span><select id="orient"><option value="auto">Automatisch</option><option value="p">Hochformat</option><option value="l">Querformat</option></select></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div class="field"><span>Rand (mm)</span><input type="number" id="margin" value="10" min="0" max="100" step="1"></div>
+        <div class="field"><span>Zeichnungseinheit</span><select id="unit"><option value="1">mm</option><option value="10">cm</option><option value="1000">m</option><option value="25.4">Zoll</option><option value="304.8">Fuß</option></select></div>
+      </div>
+    </section>
+    <section>
+      <h2>Maßstab</h2>
+      <label><input type="radio" name="sm" value="fit" checked> Auf Blatt einpassen</label>
+      <div class="scale"><label style="margin:0"><input type="radio" name="sm" value="scale"> <b>1 :</b></label><input type="number" id="scaleN" value="100" min="0.0001" step="any" aria-label="Maßstabszahl"></div>
+      <div id="scaleinfo" style="font-size:13px;color:var(--mute);margin-top:6px"></div>
+    </section>
+    <section>
+      <h2>Darstellung</h2>
+      <div class="row">
+        <div class="field"><span>Farben</span><select id="color"><option value="color">Farbig</option><option value="gray">Graustufen</option><option value="mono">Schwarz</option></select></div>
+        <div class="field"><span>Linienstärken</span><select id="lw"><option value="dwg">Aus der DWG</option><option value="thin">Alle dünn</option></select></div>
+      </div>
+      <label><input type="checkbox" id="darken" checked> Helle Farben abdunkeln (Gelb, Cyan …)</label>
+      <label><input type="checkbox" id="stamp" checked> Plotstempel (Dateiname, Maßstab, Datum)</label>
+    </section>
+    <section>
+      <h2>Layer</h2>
+      <input type="search" id="lfilter" placeholder="Layer suchen" aria-label="Layer suchen">
+      <div class="btns"><button id="lall">Alle an</button><button id="lnone">Alle aus</button><button id="lreset">Wie in DWG</button></div>
+      <div id="layers" style="margin-top:8px"><div style="font-size:13px;color:var(--mute);padding:6px 0">Noch keine Zeichnung geladen.</div></div>
+    </section>
+    <section>
+      <button class="primary" id="go" disabled>PDF erstellen</button>
+      <div id="status" role="status"></div>
+    </section>
+  </aside>
+</main>
+<script src="lib/jspdf.umd.min.js"></script>
+<script>window.jspdf||document.write('<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"><\/script>')</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
